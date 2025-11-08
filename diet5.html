@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NutriTrack — Smart Diet Analyzer</title>
+<style>
+/* Vibrant background */
+body {
+    margin: 0;
+    font-family: 'Segoe UI', sans-serif;
+    background: linear-gradient(135deg,#ff9a9e,#fad0c4,#a18cd1,#fbc2eb);
+    background-size: 300% 300%;
+    animation: gradientBG 15s ease infinite;
+    color: #fff;
+}
+@keyframes gradientBG {
+    0%{background-position:0% 50%;}
+    50%{background-position:100% 50%;}
+    100%{background-position:0% 50%;}
+}
+.app { display: flex; min-height: 100vh; }
+.sidebar {
+    width: 260px; background: rgba(0,0,0,0.3); padding: 20px; border-radius: 20px; backdrop-filter: blur(8px);
+}
+.sidebar h1 { font-size: 22px; margin-bottom: 5px; }
+.sidebar button {
+    display: block; width: 100%; margin: 8px 0; padding: 10px; border: none;
+    border-radius: 20px; font-weight: bold; cursor: pointer;
+    background: linear-gradient(45deg,#ff6ec4,#7873f5);
+    color: #fff;
+    transition: transform 0.2s ease, box-shadow 0.3s ease;
+}
+.sidebar button:hover { transform: scale(1.05); box-shadow: 0 8px 20px rgba(255,255,255,0.3); }
+.sidebar button.active { box-shadow: 0 0 15px rgba(255,255,255,0.7); }
+
+.main { flex: 1; padding: 20px; overflow-y:auto; }
+.card { background: rgba(255,255,255,0.1); border-radius: 16px; padding: 20px; margin-bottom: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+input, select, textarea { width: 100%; padding: 10px; margin:5px 0 15px; border-radius: 12px; border: none; background: rgba(255,255,255,0.15); color: #fff; }
+textarea { resize: none; }
+.btn { padding: 10px 16px; border-radius: 30px; border: none; font-weight: bold; cursor: pointer; background: linear-gradient(45deg,#ff6ec4,#7873f5); color: #fff; margin-right: 10px; transition: transform 0.2s ease; }
+.btn:hover { transform: scale(1.05); box-shadow: 0 8px 24px rgba(255,255,255,0.4); }
+
+.hidden { display: none; }
+.kpi { flex:1; text-align:center; background: rgba(255,255,255,0.1); border-radius:14px; padding:14px; margin:5px; }
+.kpi-title { color: rgba(255,255,255,0.7); font-size: 13px; }
+.kpi-value { font-size: 22px; font-weight:700; margin-top:6px; }
+.progress-bar { background: rgba(255,255,255,0.2); border-radius: 8px; height: 20px; margin: 6px 0; }
+.progress { background: linear-gradient(45deg,#4facfe,#00f2fe); height: 100%; border-radius: 8px; text-align:center; font-size: 12px; color: #fff; }
+
+.meals-table { width:100%; border-collapse: collapse; margin-top:10px; }
+.meals-table th, .meals-table td { border-bottom:1px dashed rgba(255,255,255,0.2); padding:8px; font-size:13px; }
+
+footer { text-align:center; color: rgba(255,255,255,0.7); margin-top:10px; }
+</style>
+</head>
+<body>
+<div class="app">
+    <aside class="sidebar">
+        <h1>NutriTrack</h1>
+        <button data-view="profile" class="active">Profile</button>
+        <button data-view="dashboard">Dashboard</button>
+        <button data-view="logMeal">Log Meal</button>
+        <button data-view="alerts">Alerts</button>
+        <button data-view="dietPlan">Diet Plan</button>
+        <button data-view="adminPanel">Admin</button>
+    </aside>
+
+    <main class="main">
+        <!-- Profile -->
+        <div id="profile" class="card view">
+            <h2>Profile</h2>
+            <label>Age Group:
+                <select id="ageGroup">
+                    <option value="child">Child (6-12)</option>
+                    <option value="adolescent">Adolescent (13-19)</option>
+                    <option value="adult">Adult (20+)</option>
+                </select>
+            </label>
+            <label>Weight (kg): <input type="number" id="weight"></label>
+            <label>Height (cm): <input type="number" id="height"></label>
+            <button class="btn" onclick="saveProfile()">Save Profile</button>
+        </div>
+
+        <!-- Dashboard -->
+        <div id="dashboard" class="card view hidden">
+            <h2>Nutrition Dashboard</h2>
+            <div class="kpi"><div class="kpi-title">Calories</div><div class="progress-bar"><div id="caloriesBar" class="progress">0%</div></div></div>
+            <div class="kpi"><div class="kpi-title">Protein</div><div class="progress-bar"><div id="proteinBar" class="progress">0%</div></div></div>
+            <div class="kpi"><div class="kpi-title">Iron</div><div class="progress-bar"><div id="ironBar" class="progress">0%</div></div></div>
+            <div class="kpi"><div class="kpi-title">Vitamin A</div><div class="progress-bar"><div id="vitaminABar" class="progress">0%</div></div></div>
+            <div class="kpi"><div class="kpi-title">Calcium</div><div class="progress-bar"><div id="calciumBar" class="progress">0%</div></div></div>
+            <h3>Food Log</h3>
+            <table class="meals-table"><thead><tr><th>Meal</th><th>Calories</th><th>Protein</th></tr></thead><tbody id="foodLog"></tbody></table>
+        </div>
+
+        <!-- Log Meal -->
+        <div id="logMeal" class="card view hidden">
+            <h2>Add Food</h2>
+            <input type="text" id="foodSearch" placeholder="Search/Add food">
+            <button class="btn" onclick="addFood()">Add</button>
+            <h4>Quick Picks:</h4>
+            <!-- Cereals -->
+            <button class="btn" onclick="quickAdd('Rice')">Rice</button>
+            <button class="btn" onclick="quickAdd('Chapati')">Chapati</button>
+            <button class="btn" onclick="quickAdd('Bread')">Bread</button>
+            <!-- Dairy -->
+            <button class="btn" onclick="quickAdd('Milk')">Milk</button>
+            <button class="btn" onclick="quickAdd('Curd')">Curd</button>
+            <button class="btn" onclick="quickAdd('Paneer')">Paneer</button>
+            <button class="btn" onclick="quickAdd('Cheese')">Cheese</button>
+            <!-- Protein -->
+            <button class="btn" onclick="quickAdd('Egg')">Egg</button>
+            <button class="btn" onclick="quickAdd('Dal')">Dal</button>
+            <button class="btn" onclick="quickAdd('Chicken')">Chicken</button>
+            <button class="btn" onclick="quickAdd('Fish')">Fish</button>
+            <!-- Vegetables -->
+            <button class="btn" onclick="quickAdd('Spinach')">Spinach</button>
+            <button class="btn" onclick="quickAdd('Carrot')">Carrot</button>
+            <button class="btn" onclick="quickAdd('Potato')">Potato</button>
+            <button class="btn" onclick="quickAdd('Tomato')">Tomato</button>
+            <!-- Fruits & Nuts -->
+            <button class="btn" onclick="quickAdd('Banana')">Banana</button>
+            <button class="btn" onclick="quickAdd('Apple')">Apple</button>
+            <button class="btn" onclick="quickAdd('Almonds')">Almonds</button>
+            <button class="btn" onclick="quickAdd('Cashews')">Cashews</button>
+            <button class="btn" onclick="quickAdd('Nuts Mix')">Nuts Mix</button>
+        </div>
+
+        <!-- Alerts -->
+        <div id="alerts" class="card view hidden">
+            <h2>Alerts & Suggestions</h2>
+            <div id="alertBox">No alerts yet.</div>
+        </div>
+
+        <!-- Diet Plan -->
+        <div id="dietPlan" class="card view hidden">
+            <h2>Diet Plan</h2>
+            <button class="btn" onclick="generatePlan()">Generate Plan</button>
+            <div id="planCards"></div>
+        </div>
+
+        <!-- Admin -->
+        <div id="adminPanel" class="card view hidden">
+            <h2>Admin Panel</h2>
+            <label>Food Name:<input type="text" id="adminFood"></label>
+            <label>Calories:<input type="number" id="adminCal"></label>
+            <label>Protein:<input type="number" id="adminProtein"></label>
+            <label>Iron:<input type="number" id="adminIron"></label>
+            <label>Vitamin A:<input type="number" id="adminVitA"></label>
+            <label>Calcium:<input type="number" id="adminCalcium"></label>
+            <button class="btn" onclick="addFoodAdmin()">Add Food</button>
+        </div>
+    </main>
+</div>
+<footer>NutriTrack — Vibrant Nutrition Web App (Frontend Prototype)</footer>
+
+<script>
+// Recommended daily intakes
+const RDIs = {
+  child: { calories:1600, protein:34, iron:10, vitaminA:400, calcium:1000 },
+  adolescent: { calories:2200, protein:52, iron:12, vitaminA:600, calcium:1300 },
+  adult: { calories:2500, protein:56, iron:18, vitaminA:700, calcium:1000 }
+};
+let currentRDI = RDIs.child;
+let totals = { calories:0, protein:0, iron:0, vitaminA:0, calcium:0 };
+
+// Food database
+let foodDB = {
+  "Rice": { calories:130, protein:2.7, iron:0.2, vitaminA:0, calcium:10 },
+  "Milk": { calories:42, protein:3.4, iron:0, vitaminA:47, calcium:120 },
+  "Egg": { calories:68, protein:6, iron:1.2, vitaminA:75, calcium:25 },
+  "Dal": { calories:104, protein:7, iron:2.6, vitaminA:10, calcium:19 }
+};
+
+// Profile save
+function saveProfile(){
+  const age=document.getElementById('ageGroup').value;
+  currentRDI=RDIs[age];
+  alert("Profile saved!");
+  updateBars();
+}
+
+// Quick add
+function quickAdd(food){ if(foodDB[food]) addFoodToLog(food,foodDB[food]); }
+
+// Add food
+function addFood(){
+  const food=document.getElementById('foodSearch').value.trim();
+  if(foodDB[food]) addFoodToLog(food,foodDB[food]);
+  else alert("Food not in DB.");
+}
+
+// Add food to log
+function addFoodToLog(name,n){
+  totals.calories+=n.calories; totals.protein+=n.protein; totals.iron+=n.iron;
+  totals.vitaminA+=n.vitaminA; totals.calcium+=n.calcium;
+  const tr=document.createElement("tr");
+  tr.innerHTML=`<td>${name}</td><td>${n.calories}</td><td>${n.protein}</td>`;
+  document.getElementById("foodLog").appendChild(tr);
+  updateBars(); checkAlerts();
+}
+
+// Update progress bars
+function updateBars(){
+  function setBar(id,val,max){ let p=Math.min(100,Math.round(val/max*100)); let bar=document.getElementById(id); bar.style.width=p+"%"; bar.textContent=p+"%"; }
+  setBar("caloriesBar",totals.calories,currentRDI.calories);
+  setBar("proteinBar",totals.protein,currentRDI.protein);
+  setBar("ironBar",totals.iron,currentRDI.iron);
+  setBar("vitaminABar",totals.vitaminA,currentRDI.vitaminA);
+  setBar("calciumBar",totals.calcium,currentRDI.calcium);
+}
+
+// Alerts
+function checkAlerts(){
+  let alerts=[];
+  if(totals.protein<currentRDI.protein*0.5) alerts.push("Low protein. Add eggs, dal.");
+  if(totals.iron<currentRDI.iron*0.5) alerts.push("Low iron. Add spinach, jaggery.");
+  if(totals.vitaminA<currentRDI.vitaminA*0.5) alerts.push("Low Vitamin A. Add carrots, mango.");
+  if(totals.calcium<currentRDI.calcium*0.5) alerts.push("Low calcium. Add milk, curd.");
+  document.getElementById("alertBox").innerHTML=alerts.length?alerts.join("<br>"):"All good!";
+}
+
+// Admin add food
+function addFoodAdmin(){
+  const name=document.getElementById("adminFood").value.trim(); if(!name)return;
+  foodDB[name]={calories:+document.getElementById("adminCal").value||0, protein:+document.getElementById("adminProtein").value||0, iron:+document.getElementById("adminIron").value||0, vitaminA:+document.getElementById("adminVitA").value||0, calcium:+document.getElementById("adminCalcium").value||0};
+  alert(name+" added!");
+}
+
+// Generate diet plan
+function generatePlan(){
+  const meals=["Breakfast: Oats + Eggs","Lunch: Rice + Dal + Veg","Snacks: Nuts + Fruit","Dinner: Chapati + Veg + Protein"];
+  const cont=document.getElementById("planCards"); cont.innerHTML='';
+  meals.forEach(m=>{let d=document.createElement("div"); d.className="card"; d.textContent=m; cont.appendChild(d);});
+}
+
+// Sidebar view switch
+document.querySelectorAll('.sidebar button[data-view]').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.view').forEach(v=>v.classList.add('hidden'));
+    document.getElementById(btn.dataset.view).classList.remove('hidden');
+    document.querySelectorAll('.sidebar button').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+  });
+});
+</script>
+</body>
+</html>
